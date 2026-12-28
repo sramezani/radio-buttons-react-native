@@ -3,17 +3,20 @@ import PropTypes from 'prop-types';
 import { StyleSheet, View, Text, Animated, TouchableOpacity } from 'react-native';
 
 
+function initialIndex({ initial, data }) {
+    return Number.isInteger(initial) && initial > 0 && initial <= data.length ? initial - 1 : -1;
+}
+
 class RadioButtonRN extends React.Component {
 
     constructor(props) {
         super(props);
 
+        const activeIndex = initialIndex(props);
         this.state = {
-            activeIndex: -1,
-            fadeAnim: new Animated.Value(0),
-            animations: []
+            activeIndex,
+            fadeAnim: new Animated.Value(activeIndex === -1 ? 0 : 1)
         };
-        // this.fadeAnim = new Animated.Value(0);
 
         this.animations = [
             {
@@ -55,39 +58,31 @@ class RadioButtonRN extends React.Component {
         ]
 
         this._changeRadio = this._changeRadio.bind(this);
-        this._checkAnimatons = this._checkAnimatons.bind(this);
     }
 
     componentDidMount() {
-        this._checkAnimatons();
-    }
-
-    componentDidUpdate(prevProps, prevState) {
-        if (this.state.activeIndex === -1 && this.props.initial > 0) {
-            const initialActive = this.props.initial - 1;
-            this._changeRadio(this.props.data[initialActive], initialActive);
-        }
-        if (this.props.initial !== prevProps.initial) {
-            const initialActive = this.props.initial - 1;
-            this._changeRadio(this.props.data[initialActive], initialActive);
-        }
-        if (this.props.animationTypes !== prevProps.animationTypes) {
-            this._checkAnimatons();
+        if (this.state.activeIndex !== -1) {
+            this.props.selectedBtn(this.props.data[this.state.activeIndex]);
         }
     }
 
-    _checkAnimatons() {
-        const { animationTypes } = this.props;
+    componentDidUpdate(prevProps) {
+        const index = initialIndex(this.props);
+        const changed = prevProps.initial !== this.props.initial;
+        const becameAvailable = initialIndex(prevProps) === -1 && this.state.activeIndex === -1;
 
-        this.setState({ animations: [] });
-        const newAnim = [];
-        animationTypes && animationTypes.map((item, index) => {
-            const itm = this.animations.find((e) => e.name === item);
-            if (itm) {
-                newAnim.push(itm.animation);
-            }
-        })
-        this.setState({ animations: newAnim });
+        if (index !== -1 && (changed || becameAvailable)) {
+            this._changeRadio(this.props.data[index], index);
+        } else if (changed && index === -1 && this.state.activeIndex !== -1) {
+            this.setState({ activeIndex: -1 });
+        }
+    }
+
+    getAnimations() {
+        return (this.props.animationTypes || [])
+            .map(name => this.animations.find(item => item.name === name))
+            .filter(Boolean)
+            .map(item => item.animation);
     }
 
     _changeRadio(item, activeIndex) {
@@ -115,7 +110,8 @@ class RadioButtonRN extends React.Component {
     }
 
 	render() {
-		let { activeIndex, fadeAnim, animations } = this.state;
+		const { activeIndex, fadeAnim } = this.state;
+        const animations = this.getAnimations();
         let { boxStyle, style, circleSize, textStyle, data, icon, activeColor, deactiveColor, boxActiveBgColor, boxDeactiveBgColor, box, textColor } = this.props;
 
 		return (
